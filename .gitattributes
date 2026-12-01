@@ -1,0 +1,2 @@
+*.sh text eol=lf
+dist-files/*.txt text eol=crlf

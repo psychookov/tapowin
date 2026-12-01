@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TapoWin</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+</svg>
+
+<header>
+  <img class="logo" src="logo.svg" alt="TapoWin">
+  <div id="state" class="state" role="status"><i></i><span>Sem câmera</span></div>
+  <button id="settings" class="ghost"><svg><use href="#i-gear"/></svg><span>Ajustes</span></button>
+</header>
+
+<div class="work">
+  <div class="stage">
+    <main id="view">
+      <div class="badges"><span id="live" class="badge live" hidden>Ao vivo</span><span id="recbadge" class="badge recording" hidden></span></div>
+      <div id="msg" role="alert" hidden></div>
+    </main>
+    <nav aria-label="Vídeo">
+      <button id="photo"><svg><use href="#i-camera"/></svg><span>Foto</span></button>
+      <button id="rec"><i class="dot"></i><span>Gravar</span></button>
+      <button id="sound"><svg><use id="soundicon" href="#i-mute"/></svg><span>Ligar som</span></button>
+      <select id="quality" aria-label="Qualidade do vídeo"><option value="hd">HD</option><option value="sd">SD (leve)</option></select>
+      <button id="full"><svg><use href="#i-full"/></svg><span>Tela cheia</span></button>
+    </nav>
+  </div>
+
+  <aside>
+    <section class="move" aria-label="Movimento da câmera">
+      <div class="dial">
+        <button data-d="up" aria-label="Para cima"><svg><use href="#i-up"/></svg></button>
+        <button data-d="left" aria-label="Para a esquerda"><svg><use href="#i-up"/></svg></button>
+        <button id="stop">Parar</button>
+        <button data-d="right" aria-label="Para a direita"><svg><use href="#i-up"/></svg></button>
+        <button data-d="down" aria-label="Para baixo"><svg><use href="#i-up"/></svg></button>
+      </div>
+      <label class="speed">Velocidade<input id="speed" type="range" min="0.1" max="1" step="0.1" value="0.5"></label>
+    </section>
+    <section class="places">
+      <h2>Posições salvas</h2>
+      <div id="presets"></div>
+      <form id="addpreset"><input id="pname" placeholder="Nome desta posição" maxlength="30" aria-label="Nome da posição"><button>Salvar</button></form>
+    </section>
+    <section class="storage">
+      <p id="recinfo">Gravação desligada.</p>
+      <button id="folder" class="ghost"><svg><use href="#i-folder"/></svg><span>Abrir gravações</span></button>
+    </section>
+  </aside>
+</div>
+
+<dialog id="prefs">
+  <div class="head"><h1>Ajustes</h1><button class="ghost" data-close aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+  <h2>Movimento</h2>
+  <label class="check"><input id="stepmode" type="checkbox">Mover em passos (um por clique)</label>
+  <label class="check"><input id="invx" type="checkbox">Inverter esquerda e direita</label>
+  <label class="check"><input id="invy" type="checkbox">Inverter cima e baixo</label>
+  <h2>Gravação no PC</h2>
+  <div class="row">
+    <label>Qualidade<select id="rquality"><option value="hd">HD</option><option value="sd">SD, ocupa menos</option></select></label>
+    <label>Um arquivo a cada<select id="rminutes"><option value="5">5 minutos</option><option value="10" selected>10 minutos</option><option value="30">30 minutos</option></select></label>
+    <label>Limite em GB<input id="rmax" type="number" min="1" step="1" value="5"></label>
+  </div>
+  <label class="check"><input id="rdelete" type="checkbox">No limite, apagar as gravações mais antigas</label>
+  <p id="locked" hidden>Pare a gravação para mudar estas opções.</p>
+  <div class="foot"><button id="setup">Conexão da câmera</button><button id="quit" class="danger">Encerrar TapoWin</button></div>
+</dialog>
+
+<dialog id="dlg">
+  <form id="form">
+    <div class="head"><h1>Conectar à câmera</h1></div>
+    <p>Use a <b>Conta da Câmera</b> criada no app Tapo, em Configurações avançadas. Não é o login da TP-Link.</p>
+    <label>IP da câmera<input name="host" placeholder="192.168.0.50" required></label>
+    <label>Usuário<input name="user" required autocomplete="off"></label>
+    <label>Senha<input name="pass" type="password" autocomplete="new-password"></label>
+    <div class="row"><label>Porta RTSP<input name="rtspPort" type="number" value="554"></label><label>Porta ONVIF<input name="onvifPort" type="number" value="2020"></label></div>
+    <p id="ferr" role="alert"></p>
+    <div class="foot"><button type="button" id="cancel">Cancelar</button><button class="primary">Salvar e conectar</button></div>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

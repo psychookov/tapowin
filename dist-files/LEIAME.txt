@@ -1,0 +1,33 @@
+TapoWin - visualizador portátil para Tapo C210 (Windows 10/11 64 bits)
+
+ANTES DE USAR (app Tapo, no celular)
+1. Câmera > Configurações avançadas > Conta da câmera: crie usuário e senha.
+   Não é o login da TP-Link.
+2. Ative a "Compatibilidade com terceiros", se a opção existir.
+3. Se o vídeo não abrir ("wrong response on SETUP"), desligue a câmera,
+   retire o cartão SD e ligue novamente.
+4. Anote o IP da câmera.
+
+VINDO DO TAPOCAM
+Feche o TapoCam, coloque o TapoWin.exe na mesma pasta e abra. A configuração,
+as fotos e as gravações são renomeadas para TapoWin-*. Depois, apague o
+TapoCam.exe.
+
+USAR
+- Abra o TapoWin.exe. Use o controle circular ou as setas do teclado.
+- Dois cliques no vídeo = tela cheia. Esc sai.
+- "Ajustes": movimento, opções de gravação, conexão da câmera.
+- Fotos em TapoWin-fotos, gravações em TapoWin-gravacoes.
+
+GRAVAÇÃO (opcional, desligada ao abrir)
+- "Gravar" começa, "Parar" encerra. Só grava com o programa aberto.
+- MP4; se o player do Windows não abrir ou ficar sem som, use o VLC.
+- Padrão: um arquivo a cada 10 minutos, limite de 5 GB. No limite, para.
+  A opção de apagar as antigas remove arquivos que começam com "tapo_".
+
+AVISOS
+- Programa sem assinatura digital: em "O Windows protegeu o computador",
+  clique em Mais informações > Executar assim mesmo.
+- A senha fica SEM criptografia em TapoWin-dados\camera.json.
+- Registro de erros: TapoWin-dados\tapowin.log
+- Projeto independente, sem vínculo com a TP-Link. Tapo é marca da TP-Link.
