@@ -22,25 +22,26 @@
 <header>
   <img class="logo" src="logo.svg" alt="TapoWin">
   <div id="state" class="state" role="status"><i></i><span>Sem câmera</span></div>
+  <div id="tabs" role="group" aria-label="Escolher a visão" hidden></div>
   <button id="settings" class="ghost"><svg><use href="#i-gear"/></svg><span>Ajustes</span></button>
 </header>
 
 <div class="work">
   <div class="stage">
     <main id="view">
-      <div class="badges"><span id="live" class="badge live" hidden>Ao vivo</span><span id="recbadge" class="badge recording" hidden></span></div>
       <div id="msg" role="alert" hidden></div>
     </main>
     <nav aria-label="Vídeo">
       <button id="photo"><svg><use href="#i-camera"/></svg><span>Foto</span></button>
       <button id="rec"><i class="dot"></i><span>Gravar</span></button>
       <button id="sound"><svg><use id="soundicon" href="#i-mute"/></svg><span>Ligar som</span></button>
-      <select id="quality" aria-label="Qualidade do vídeo"><option value="hd">HD</option><option value="sd">SD (leve)</option></select>
+      <select id="quality" aria-label="Qualidade do vídeo"><option value="auto">Auto</option><option value="hd">HD</option><option value="sd">SD (leve)</option></select>
       <button id="full"><svg><use href="#i-full"/></svg><span>Tela cheia</span></button>
     </nav>
   </div>
 
   <aside>
+    <h2 id="camname" hidden></h2>
     <section class="move" aria-label="Movimento da câmera">
       <div class="dial">
         <button data-d="up" aria-label="Para cima"><svg><use href="#i-up"/></svg></button>
@@ -67,8 +68,6 @@
   <div class="head"><h1>Ajustes</h1><button class="ghost" data-close aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
   <h2>Movimento</h2>
   <label class="check"><input id="stepmode" type="checkbox">Mover em passos (um por clique)</label>
-  <label class="check"><input id="invx" type="checkbox">Inverter esquerda e direita</label>
-  <label class="check"><input id="invy" type="checkbox">Inverter cima e baixo</label>
   <h2>Gravação no PC</h2>
   <div class="row">
     <label>Qualidade<select id="rquality"><option value="hd">HD</option><option value="sd">SD, ocupa menos</option></select></label>
@@ -76,18 +75,29 @@
     <label>Limite em GB<input id="rmax" type="number" min="1" step="1" value="5"></label>
   </div>
   <label class="check"><input id="rdelete" type="checkbox">No limite, apagar as gravações mais antigas</label>
+  <label class="check"><input id="rall" type="checkbox">O botão Gravar vale para todas as câmeras</label>
   <p id="locked" hidden>Pare a gravação para mudar estas opções.</p>
-  <div class="foot"><button id="setup">Conexão da câmera</button><button id="quit" class="danger">Encerrar TapoWin</button></div>
+  <div class="foot"><button id="setup">Câmeras</button><button id="quit" class="danger">Encerrar TapoWin</button></div>
+</dialog>
+
+<dialog id="manage">
+  <div class="head"><h1>Câmeras</h1><button class="ghost" id="closemanage" aria-label="Fechar"><svg><use href="#i-x"/></svg></button></div>
+  <ul id="camlist"></ul>
+  <div class="foot"><button id="addcam" class="primary">Adicionar câmera</button></div>
 </dialog>
 
 <dialog id="dlg">
   <form id="form">
-    <div class="head"><h1>Conectar à câmera</h1></div>
+    <div class="head"><h1 id="formtitle">Adicionar câmera</h1></div>
     <p>Use a <b>Conta da Câmera</b> criada no app Tapo, em Configurações avançadas. Não é o login da TP-Link.</p>
+    <input name="id" type="hidden">
+    <label>Nome<input name="name" placeholder="Ex.: Lavanderia" maxlength="30"></label>
     <label>IP da câmera<input name="host" placeholder="192.168.0.50" required></label>
     <label>Usuário<input name="user" required autocomplete="off"></label>
     <label>Senha<input name="pass" type="password" autocomplete="new-password"></label>
     <div class="row"><label>Porta RTSP<input name="rtspPort" type="number" value="554"></label><label>Porta ONVIF<input name="onvifPort" type="number" value="2020"></label></div>
+    <label class="check"><input name="invertX" type="checkbox">Inverter esquerda e direita</label>
+    <label class="check"><input name="invertY" type="checkbox">Inverter cima e baixo</label>
     <p id="ferr" role="alert"></p>
     <div class="foot"><button type="button" id="cancel">Cancelar</button><button class="primary">Salvar e conectar</button></div>
   </form>

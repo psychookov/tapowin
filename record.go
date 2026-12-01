@@ -25,29 +25,39 @@ type RecOptions struct {
 	DeleteOld bool    `json:"deleteOld"`
 }
 
-type Recorder struct {
-	mu      sync.Mutex
-	opt     RecOptions
-	cancel  context.CancelFunc
+// session é a gravação em andamento (ou a última) de uma câmera.
+type session struct {
+	cancel  context.CancelFunc // nil quando parada
 	done    chan struct{}
 	since   time.Time
-	active  map[string]bool // arquivos sendo escritos
 	lastOK  time.Time
 	message string // motivo da última parada ou falha
-	dir     string
 }
 
-var rec = &Recorder{opt: RecOptions{"hd", 10, 5, false}, active: map[string]bool{}}
+type Recorder struct {
+	mu       sync.Mutex
+	sessions map[string]*session // por id de câmera
+	active   map[string]bool     // arquivos sendo escritos
+	dir      string
+}
+
+var rec = &Recorder{sessions: map[string]*session{}, active: map[string]bool{}}
 
 const recPrefix = "tapo_"
 
+// On indica se alguma câmera está gravando.
 func (r *Recorder) On() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.cancel != nil
+	for _, s := range r.sessions {
+		if s.cancel != nil {
+			return true
+		}
+	}
+	return false
 }
 
-func (r *Recorder) Start(o RecOptions) error {
+func (r *Recorder) Start(id string, o RecOptions) error {
 	if o.Quality != "sd" {
 		o.Quality = "hd"
 	}
@@ -57,7 +67,8 @@ func (r *Recorder) Start(o RecOptions) error {
 	if o.MaxGB <= 0 {
 		o.MaxGB = 5
 	}
-	if _, err := camera(); err != nil {
+	c, err := camera(id)
+	if err != nil {
 		return err
 	}
 	if err := os.MkdirAll(r.dir, 0o700); err != nil {
@@ -65,27 +76,43 @@ func (r *Recorder) Start(o RecOptions) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.cancel != nil {
+	if s := r.sessions[id]; s != nil && s.cancel != nil {
 		return nil
 	}
 	if !o.DeleteOld && r.used() >= limit(o) {
 		return errors.New("limite de espaço já atingido. Aumente o limite, apague gravações ou permita apagar as antigas")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r.opt, r.cancel, r.done = o, cancel, make(chan struct{})
-	r.since, r.lastOK, r.message = time.Now(), time.Time{}, ""
-	go r.run(ctx, cancel, o, r.done)
+	s := &session{cancel: cancel, done: make(chan struct{}), since: time.Now()}
+	r.sessions[id] = s
+	go r.run(ctx, s, id, slug(c.Name), o)
 	return nil
 }
 
-// Stop encerra a gravação e espera os arquivos serem fechados.
-func (r *Recorder) Stop() {
+// Stop encerra a gravação de uma câmera e espera os arquivos serem fechados.
+func (r *Recorder) Stop(id string) {
 	r.mu.Lock()
-	cancel, done := r.cancel, r.done
+	var cancel context.CancelFunc
+	var done chan struct{}
+	if s := r.sessions[id]; s != nil {
+		cancel, done = s.cancel, s.done
+	}
 	r.mu.Unlock()
 	if cancel != nil {
 		cancel()
 		<-done
+	}
+}
+
+func (r *Recorder) StopAll() {
+	r.mu.Lock()
+	var ids []string
+	for id := range r.sessions {
+		ids = append(ids, id)
+	}
+	r.mu.Unlock()
+	for _, id := range ids {
+		r.Stop(id)
 	}
 }
 
@@ -139,7 +166,8 @@ func (r *Recorder) enforce(o RecOptions) bool {
 	return total < limit(o)
 }
 
-func (r *Recorder) run(ctx context.Context, cancel context.CancelFunc, o RecOptions, done chan struct{}) {
+func (r *Recorder) run(ctx context.Context, sess *session, id, name string, o RecOptions) {
+	cancel := sess.cancel
 	var wg sync.WaitGroup
 	release := keepAwake()
 	defer func() {
@@ -147,9 +175,9 @@ func (r *Recorder) run(ctx context.Context, cancel context.CancelFunc, o RecOpti
 		wg.Wait()
 		release()
 		r.mu.Lock()
-		r.cancel = nil
+		sess.cancel = nil
 		r.mu.Unlock()
-		close(done)
+		close(sess.done)
 	}()
 
 	type segment struct {
@@ -164,10 +192,10 @@ func (r *Recorder) run(ctx context.Context, cancel context.CancelFunc, o RecOpti
 			defer wg.Done()
 			defer close(s.done)
 			defer stop()
-			if err := r.record(c, o.Quality, s.ready); err != nil && c.Err() == nil {
+			if err := r.record(c, sess, id+"_"+o.Quality, name, s.ready); err != nil && c.Err() == nil {
 				log.Println("gravação:", err)
 				r.mu.Lock()
-				r.message = "Gravação interrompida, tentando de novo: " + err.Error()
+				sess.message = "Gravação interrompida, tentando de novo: " + err.Error()
 				r.mu.Unlock()
 			}
 		}()
@@ -192,7 +220,7 @@ func (r *Recorder) run(ctx context.Context, cancel context.CancelFunc, o RecOpti
 			r.mu.Lock()
 			ok := r.enforce(o)
 			if !ok {
-				r.message = "Gravação parada: limite de espaço atingido."
+				sess.message = "Gravação parada: limite de espaço atingido."
 			}
 			r.mu.Unlock()
 			if !ok {
@@ -225,8 +253,8 @@ func (r *Recorder) run(ctx context.Context, cancel context.CancelFunc, o RecOpti
 	}
 }
 
-func (r *Recorder) create() (*os.File, error) {
-	base := recPrefix + time.Now().Format("2006-01-02_15-04-05")
+func (r *Recorder) create(camName string) (*os.File, error) {
+	base := recPrefix + camName + "_" + time.Now().Format("2006-01-02_15-04-05")
 	for i := 1; ; i++ {
 		name := base + ".mp4"
 		if i > 1 {
@@ -240,7 +268,7 @@ func (r *Recorder) create() (*os.File, error) {
 }
 
 // record grava um trecho até o contexto ser cancelado. ready é fechado quando há imagem no arquivo.
-func (r *Recorder) record(ctx context.Context, quality string, ready chan struct{}) error {
+func (r *Recorder) record(ctx context.Context, sess *session, stream, camName string, ready chan struct{}) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	// Sem dados por 15 s: desiste e deixa o laço principal reconectar.
@@ -250,7 +278,7 @@ func (r *Recorder) record(ctx context.Context, quality string, ready chan struct
 	mu.Lock()
 	addr, auth := engAddr, engAuth
 	mu.Unlock()
-	req, err := http.NewRequestWithContext(ctx, "GET", "http://"+addr+"/api/stream.mp4?src="+quality+"&mp4=flac", nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://"+addr+"/api/stream.mp4?src="+stream+"&mp4=flac", nil)
 	if err != nil {
 		return err
 	}
@@ -286,7 +314,7 @@ func (r *Recorder) record(ctx context.Context, quality string, ready chan struct
 			stall.Reset(15 * time.Second)
 			if f == nil {
 				r.mu.Lock()
-				f, err = r.create()
+				f, err = r.create(camName)
 				if err == nil {
 					r.active[f.Name()] = true
 				}
@@ -302,7 +330,7 @@ func (r *Recorder) record(ctx context.Context, quality string, ready chan struct
 			written += int64(n)
 			if written >= 64<<10 {
 				r.mu.Lock()
-				r.lastOK, r.message = time.Now(), ""
+				sess.lastOK, sess.message = time.Now(), ""
 				r.mu.Unlock()
 				if !signaled {
 					signaled = true
@@ -319,30 +347,38 @@ func (r *Recorder) record(ctx context.Context, quality string, ready chan struct
 	}
 }
 
+// handleRecord consulta o estado (GET) ou liga e desliga a gravação das câmeras indicadas (POST).
 func handleRecord(w http.ResponseWriter, q *http.Request) {
 	if q.Method == http.MethodPost {
 		var body struct {
-			On bool
+			Cams []string
+			On   bool
 			RecOptions
 		}
 		if err := json.NewDecoder(io.LimitReader(q.Body, 4096)).Decode(&body); err != nil {
 			reply(w, nil, err)
 			return
 		}
-		if !body.On {
-			rec.Stop()
-		} else if err := rec.Start(body.RecOptions); err != nil {
-			reply(w, nil, err)
-			return
+		for _, id := range body.Cams {
+			if !body.On {
+				rec.Stop(id)
+			} else if err := rec.Start(id, body.RecOptions); err != nil {
+				reply(w, nil, err)
+				return
+			}
 		}
 	}
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	on := rec.cancel != nil
-	seconds := 0
-	if on {
-		seconds = int(time.Since(rec.since).Seconds())
+	states := map[string]any{}
+	for id, s := range rec.sessions {
+		on := s.cancel != nil
+		seconds := 0
+		if on {
+			seconds = int(time.Since(s.since).Seconds())
+		}
+		states[id] = map[string]any{"on": on, "seconds": seconds,
+			"writing": on && time.Since(s.lastOK) < 10*time.Second, "message": s.message}
 	}
-	reply(w, map[string]any{"on": on, "seconds": seconds, "writing": on && time.Since(rec.lastOK) < 10*time.Second,
-		"usedMB": rec.used() >> 20, "message": rec.message, "dir": rec.dir}, nil)
+	reply(w, map[string]any{"cameras": states, "usedMB": rec.used() >> 20, "dir": rec.dir}, nil)
 }

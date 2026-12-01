@@ -33,28 +33,14 @@ var binFiles embed.FS
 
 const appAddr = "127.0.0.1:18484"
 
-type Config struct {
-	Host      string `json:"host"`
-	User      string `json:"user"`
-	Pass      string `json:"pass"`
-	RTSPPort  int    `json:"rtspPort"`
-	ONVIFPort int    `json:"onvifPort"`
-}
-
 var (
 	mu       sync.Mutex
-	cfg      Config
-	cam      *Onvif
 	engine   *exec.Cmd
 	engAddr  string
 	engAuth  string
 	dataDir  string
-	cfgPath  string
 	photoDir string
 	native   bool // janela própria (WebView2)
-	moveMu   sync.Mutex
-	lastSeq  float64
-	watchdog *time.Timer
 	clients  int
 	idle     *time.Timer
 )
@@ -92,6 +78,9 @@ func stopEngine() {
 // Deve ser chamada com mu travado.
 func startEngine() error {
 	stopEngine()
+	if len(cams) == 0 {
+		return nil
+	}
 	bin, err := extractEngine()
 	if err != nil {
 		return fmt.Errorf("não foi possível gravar o motor de vídeo: %w", err)
@@ -104,10 +93,14 @@ func startEngine() error {
 	l.Close()
 	user, pass := randomHex(), randomHex()
 	engAuth = "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pass))
-	stream := func(n string) string {
-		u := url.URL{Scheme: "rtsp", User: url.UserPassword(cfg.User, cfg.Pass),
-			Host: net.JoinHostPort(cfg.Host, fmt.Sprint(cfg.RTSPPort)), Path: "/" + n}
-		return u.String()
+	// Cada câmera tem dois fluxos: <id>_hd e <id>_sd.
+	streams := map[string]string{}
+	for _, c := range cams {
+		for quality, path := range map[string]string{"hd": "/stream1", "sd": "/stream2"} {
+			u := url.URL{Scheme: "rtsp", User: url.UserPassword(c.User, c.Pass),
+				Host: net.JoinHostPort(c.Host, fmt.Sprint(c.RTSPPort)), Path: path}
+			streams[c.ID+"_"+quality] = u.String()
+		}
 	}
 	// JSON também é YAML válido. Só os módulos necessários ficam ativos.
 	conf, _ := json.Marshal(map[string]any{
@@ -115,7 +108,7 @@ func startEngine() error {
 		"api":     map[string]any{"listen": engAddr, "username": user, "password": pass, "local_auth": true},
 		"rtsp":    map[string]any{"listen": ""},
 		"log":     map[string]any{"level": "warn"},
-		"streams": map[string]string{"hd": stream("stream1"), "sd": stream("stream2")},
+		"streams": streams,
 	})
 	confPath := filepath.Join(dataDir, "go2rtc.yaml")
 	if err := os.WriteFile(confPath, conf, 0o600); err != nil {
@@ -141,11 +134,6 @@ func startEngine() error {
 	return errors.New("o motor de vídeo não respondeu")
 }
 
-func apply(c Config) {
-	cfg = c
-	cam = &Onvif{url: "http://" + net.JoinHostPort(c.Host, fmt.Sprint(c.ONVIFPort)) + "/onvif/device_service", user: c.User, pass: c.Pass}
-}
-
 func reply(w http.ResponseWriter, v any, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
@@ -158,88 +146,42 @@ func reply(w http.ResponseWriter, v any, err error) {
 	json.NewEncoder(w).Encode(v)
 }
 
-func camera() (*Onvif, error) {
-	mu.Lock()
-	defer mu.Unlock()
-	if cam == nil {
-		return nil, errors.New("configure a câmera primeiro")
-	}
-	return cam, nil
-}
-
 func clamp(v float64) float64 { return max(-1, min(1, v)) }
-
-func handleConfig(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
-		mu.Lock()
-		defer mu.Unlock()
-		reply(w, map[string]any{"host": cfg.Host, "user": cfg.User, "hasPass": cfg.Pass != "",
-			"rtspPort": cfg.RTSPPort, "onvifPort": cfg.ONVIFPort, "ready": cam != nil}, nil)
-		return
-	}
-	var c Config
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&c); err != nil {
-		reply(w, nil, err)
-		return
-	}
-	c.Host, c.User = strings.TrimSpace(c.Host), strings.TrimSpace(c.User)
-	if c.RTSPPort == 0 {
-		c.RTSPPort = 554
-	}
-	if c.ONVIFPort == 0 {
-		c.ONVIFPort = 2020
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if c.Pass == "" && c.Host == cfg.Host && c.User == cfg.User {
-		c.Pass = cfg.Pass // campo vazio mantém a senha salva
-	}
-	if c.Host == "" || c.User == "" || c.Pass == "" || strings.ContainsAny(c.Host, "/\\@?# ") {
-		reply(w, nil, errors.New("informe o IP (somente números/nome), o usuário e a senha"))
-		return
-	}
-	apply(c)
-	data, _ := json.MarshalIndent(c, "", "  ")
-	if err := os.WriteFile(cfgPath, data, 0o600); err != nil {
-		reply(w, nil, fmt.Errorf("não consegui salvar. Coloque o programa numa pasta com permissão de escrita: %w", err))
-		return
-	}
-	reply(w, nil, startEngine())
-}
 
 func handlePTZ(w http.ResponseWriter, r *http.Request) {
 	var q struct {
-		Action, Token, Name string
-		X, Y, Seq           float64
+		Cam, Action, Token, Name string
+		X, Y, Seq                float64
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&q); err != nil {
 		reply(w, nil, err)
 		return
 	}
-	o, err := camera()
+	c, err := camera(q.Cam)
 	if err != nil {
 		reply(w, nil, err)
 		return
 	}
+	o := c.onvif
 	switch q.Action {
 	case "move", "stop", "step":
 		// Comandos de movimento são serializados; um "move" atrasado nunca passa por cima de um "stop".
-		moveMu.Lock()
-		defer moveMu.Unlock()
-		if q.Action != "stop" && q.Seq <= lastSeq {
+		c.moveMu.Lock()
+		defer c.moveMu.Unlock()
+		if q.Action != "stop" && q.Seq <= c.lastSeq {
 			reply(w, nil, nil)
 			return
 		}
-		lastSeq = max(lastSeq, q.Seq)
-		if watchdog != nil {
-			watchdog.Stop()
+		c.lastSeq = max(c.lastSeq, q.Seq)
+		if c.watchdog != nil {
+			c.watchdog.Stop()
 		}
 		switch q.Action {
 		case "move":
 			// Parada automática se a interface parar de renovar o comando.
-			watchdog = time.AfterFunc(1500*time.Millisecond, func() {
-				moveMu.Lock()
-				defer moveMu.Unlock()
+			c.watchdog = time.AfterFunc(1500*time.Millisecond, func() {
+				c.moveMu.Lock()
+				defer c.moveMu.Unlock()
 				if err := o.Stop(); err != nil {
 					log.Println("parada automática:", err)
 				}
@@ -266,7 +208,7 @@ func handlePTZ(w http.ResponseWriter, r *http.Request) {
 }
 
 func quit() {
-	rec.Stop()
+	rec.StopAll()
 	mu.Lock()
 	stopEngine()
 	os.Exit(0)
@@ -318,7 +260,12 @@ func handlePhoto(w http.ResponseWriter, r *http.Request) {
 		reply(w, nil, err)
 		return
 	}
-	path := filepath.Join(photoDir, "foto_"+time.Now().Format("2006-01-02_15-04-05.000")+".jpg")
+	c, err := camera(r.URL.Query().Get("cam"))
+	if err != nil {
+		reply(w, nil, err)
+		return
+	}
+	path := filepath.Join(photoDir, "foto_"+slug(c.Name)+"_"+time.Now().Format("2006-01-02_15-04-05.000")+".jpg")
 	reply(w, map[string]string{"file": path}, os.WriteFile(path, data, 0o600))
 }
 
@@ -339,7 +286,8 @@ func routes() http.Handler {
 	}
 	m := http.NewServeMux()
 	m.Handle("/", static)
-	m.HandleFunc("/api/config", handleConfig)
+	m.HandleFunc("/api/cameras", handleCameras)
+	m.HandleFunc("POST /api/cameras/delete", handleDeleteCamera)
 	m.HandleFunc("POST /api/ptz", handlePTZ)
 	m.HandleFunc("/api/alive", handleAlive)
 	m.HandleFunc("POST /api/quit", func(w http.ResponseWriter, r *http.Request) {
@@ -363,7 +311,10 @@ func routes() http.Handler {
 	m.Handle("GET /video-stream.js", proxy)
 	m.Handle("GET /video-rtc.js", proxy)
 	m.HandleFunc("GET /api/ws", func(w http.ResponseWriter, r *http.Request) {
-		if s := r.URL.RawQuery; s != "src=hd" && s != "src=sd" {
+		id, quality, _ := strings.Cut(r.URL.Query().Get("src"), "_")
+		_, err := camera(id)
+		// Só fluxos cadastrados, sem parâmetros extras.
+		if err != nil || (quality != "hd" && quality != "sd") || r.URL.RawQuery != "src="+id+"_"+quality {
 			http.NotFound(w, r)
 			return
 		}
@@ -404,7 +355,6 @@ func main() {
 	}
 	base := filepath.Dir(exe)
 	dataDir = filepath.Join(base, "TapoWin-dados")
-	cfgPath = filepath.Join(dataDir, "camera.json")
 
 	l, err := net.Listen("tcp", appAddr)
 	if err != nil {
@@ -421,18 +371,17 @@ func main() {
 	if f, err := os.Create(filepath.Join(dataDir, "tapowin.log")); err == nil {
 		log.SetOutput(f)
 	}
-	if data, err := os.ReadFile(cfgPath); err == nil {
-		var c Config
-		if json.Unmarshal(data, &c) == nil && c.Host != "" {
-			mu.Lock()
-			apply(c)
-			if err := startEngine(); err != nil {
-				log.Println(err)
-				alert(err.Error())
-			}
-			mu.Unlock()
-		}
+	mu.Lock()
+	if err := load(); err != nil {
+		log.Println(err)
+		alert("Não consegui ler o cadastro de câmeras: " + err.Error())
+		os.Exit(1) // não sobrescreve um cadastro que não pôde ser lido
 	}
+	if err := startEngine(); err != nil {
+		log.Println(err)
+		alert(err.Error())
+	}
+	mu.Unlock()
 	native = hasWebView()
 	handler := routes()
 	if native {

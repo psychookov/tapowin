@@ -3,16 +3,17 @@
   <img src="brand/tapowin-logo-light.svg" alt="TapoWin" height="64">
 </picture>
 
-Programa portátil para **ver e controlar uma câmera Tapo C210 no Windows**, sem instalação.
+Programa portátil para **ver e controlar câmeras Tapo C210 no Windows**, sem instalação.
 
 ![Tela do TapoWin com uma imagem ilustrativa](docs/tela.png)
 
 ## Recursos
 
+- Até 9 câmeras, com **visão dividida** que se organiza sozinha conforme o número de câmeras
 - Vídeo ao vivo em HD ou SD, com som, foto e tela cheia
 - Giro e inclinação pelo controle circular ou pelas setas do teclado
 - Posições salvas
-- Gravação opcional no PC, em trechos, com limite de espaço
+- Gravação opcional no PC, em trechos, por câmera ou de todas, com limite de espaço
 - Janela própria (WebView2) e interface que se ajusta ao tamanho da janela
 
 ## Preparar a câmera
@@ -22,6 +23,8 @@ No app Tapo, no celular:
 1. Em **Configurações avançadas → Conta da câmera**, crie um usuário e uma senha (não é o login da TP-Link).
 2. Ative a **Compatibilidade com terceiros**, se a opção existir.
 3. Anote o IP da câmera.
+
+No TapoWin, use **Ajustes → Câmeras → Adicionar câmera** para cada uma. Clique em uma câmera da grade para controlá-la e dê dois cliques para ampliar.
 
 > **Vídeo não abre (`wrong response on SETUP`)?** Desligue a câmera, retire o cartão SD e ligue de novo.
 
@@ -40,6 +43,7 @@ No Linux ou macOS: `./build.sh`. O resultado é `dist/TapoWin-portable.zip`. O s
 | Parte | Função |
 |---|---|
 | `main.go` | servidor local (somente `127.0.0.1`) e motor de vídeo |
+| `cameras.go` | cadastro de câmeras |
 | `onvif.go` | movimento e posições (ONVIF, porta 2020) |
 | `record.go` | gravação em MP4 |
 | `window_windows.go` | janela WebView2, tela cheia e barra de título |
@@ -52,10 +56,13 @@ O vídeo vem por RTSP (porta 554) e o go2rtc o entrega à janela.
 ## Privacidade e segurança
 
 - O programa conversa com a câmera pela sua rede local; a interface só atende no próprio PC.
-- A senha da Conta da Câmera fica **sem criptografia** em `TapoWin-dados/camera.json`. Não compartilhe essa pasta.
+- As senhas das Contas da Câmera ficam **sem criptografia** em `TapoWin-dados/cameras.json`. Não compartilhe essa pasta.
 - O executável não tem assinatura digital, então o Windows pode exibir um alerta.
 
 ## Limites
+
+Muitas câmeras ao mesmo tempo exigem mais da rede e do PC; na grade o programa usa o vídeo leve (SD) e só abre o HD quando uma câmera é ampliada. Alterar o endereço ou a senha de uma câmera, ou adicionar e remover câmeras, reinicia o vídeo de todas por alguns segundos.
+
 
 Sem áudio bidirecional, modo privacidade ou controle de visão noturna. Pensado para a C210; outros modelos não foram testados.
 

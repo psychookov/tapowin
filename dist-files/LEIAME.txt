@@ -1,4 +1,4 @@
-TapoWin - visualizador portátil para Tapo C210 (Windows 10/11 64 bits)
+TapoWin - visualizador portátil para câmeras Tapo C210 (Windows 10/11 64 bits)
 
 ANTES DE USAR (app Tapo, no celular)
 1. Câmera > Configurações avançadas > Conta da câmera: crie usuário e senha.
@@ -9,18 +9,31 @@ ANTES DE USAR (app Tapo, no celular)
 4. Anote o IP da câmera.
 
 VINDO DO TAPOCAM
-Feche o TapoCam, coloque o TapoWin.exe na mesma pasta e abra. A configuração,
+Feche o TapoCam (ou o TapoWin anterior), coloque o TapoWin.exe na mesma pasta e abra. A configuração,
 as fotos e as gravações são renomeadas para TapoWin-*. Depois, apague o
 TapoCam.exe.
 
+VÁRIAS CÂMERAS
+- Ajustes > Câmeras > Adicionar câmera (até 9). Cada uma tem nome, IP e senha.
+- Com mais de uma câmera, a tela se divide sozinha. O botão "Todas" mostra a
+  grade; o nome de uma câmera mostra só ela.
+- Clique numa câmera da grade para controlá-la (borda âmbar). Dois cliques
+  ampliam essa câmera; dois cliques de novo voltam à grade.
+- O som, o controle de movimento, as posições salvas e a foto valem para a
+  câmera escolhida. Qualidade "Auto": SD na grade, HD quando ampliada.
+- Alterar ou remover câmeras reinicia o vídeo de todas por alguns segundos.
+
 USAR
 - Abra o TapoWin.exe. Use o controle circular ou as setas do teclado.
-- Dois cliques no vídeo = tela cheia. Esc sai.
-- "Ajustes": movimento, opções de gravação, conexão da câmera.
+- Tela cheia: botão ou Esc para sair. Na tela cheia, dois cliques alternam
+  entre a grade e uma câmera.
+- "Ajustes": movimento, opções de gravação, câmeras.
 - Fotos em TapoWin-fotos, gravações em TapoWin-gravacoes.
 
 GRAVAÇÃO (opcional, desligada ao abrir)
-- "Gravar" começa, "Parar" encerra. Só grava com o programa aberto.
+- "Gravar" grava a câmera escolhida; em Ajustes, marque a opção para gravar
+  todas ao mesmo tempo. O limite de espaço vale para o total.
+- Só grava com o programa aberto.
 - MP4; se o player do Windows não abrir ou ficar sem som, use o VLC.
 - Padrão: um arquivo a cada 10 minutos, limite de 5 GB. No limite, para.
   A opção de apagar as antigas remove arquivos que começam com "tapo_".
@@ -28,6 +41,6 @@ GRAVAÇÃO (opcional, desligada ao abrir)
 AVISOS
 - Programa sem assinatura digital: em "O Windows protegeu o computador",
   clique em Mais informações > Executar assim mesmo.
-- A senha fica SEM criptografia em TapoWin-dados\camera.json.
+- As senhas ficam SEM criptografia em TapoWin-dados\cameras.json.
 - Registro de erros: TapoWin-dados\tapowin.log
 - Projeto independente, sem vínculo com a TP-Link. Tapo é marca da TP-Link.
