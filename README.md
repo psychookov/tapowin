@@ -67,7 +67,7 @@ O vídeo vem por RTSP (porta 554) e o go2rtc o entrega à janela.
 ## Privacidade e segurança
 
 - O programa conversa com a câmera pela sua rede local; a interface só atende no próprio PC.
-- O cadastro de câmeras (inclusive usuário e senha) é **cifrado com a sua conta do Windows (DPAPI)** em `TapoWin-dados/cameras.json` (no instalado, `%LOCALAPPDATA%\TapoWin\dados`). Só abre no mesmo usuário e PC: ao levar o portátil para outro computador, cadastre as câmeras de novo. Com o programa aberto, a senha existe na memória e é entregue ao motor de vídeo; um programa rodando na sua sessão do Windows consegue decifrá-la.
+- O cadastro de câmeras (inclusive usuário e senha) é **cifrado com a sua conta do Windows (DPAPI)** em `TapoWin-dados/cameras.json` (no instalado, `%LOCALAPPDATA%\TapoWin\dados`). Só abre no mesmo usuário e PC: ao levar o portátil para outro computador, cadastre as câmeras de novo.
 - O executável não tem assinatura digital, então o Windows pode exibir um alerta.
 
 ## Limites
