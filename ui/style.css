@@ -123,6 +123,19 @@ label.check input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(
   :root{--d:132px}aside section{padding-block:10px}.places h2{display:none}
 }
 
+#panelbtn{position:absolute;z-index:4;right:0;top:50%;transform:translateY(-50%);min-height:0;width:22px;height:64px;padding:0;border:0;border-radius:10px 0 0 10px;background:#0f1422cc;color:var(--text);opacity:.55;transition:opacity .15s}
+#panelbtn:hover,#panelbtn:focus-visible{opacity:1;background:var(--raise)}
+#panelbtn svg{width:16px;height:16px}
+body.nopanel #panelbtn svg{transform:rotate(180deg)}
+body.nopanel aside{display:none}
+body.nopanel .work{grid-template-columns:minmax(0,1fr)}
+@media(max-width:820px){
+  #panelbtn{right:50%;top:auto;bottom:0;transform:translateX(50%);width:64px;height:22px;border-radius:10px 10px 0 0}
+  #panelbtn svg{transform:rotate(90deg)}
+  body.nopanel #panelbtn svg{transform:rotate(-90deg)}
+  body.nopanel .work{grid-template-rows:minmax(0,1fr)}
+}
+body.full #panelbtn{display:none}
 body.full header,body.full aside,body.full nav{display:none}
 body.full .work{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);padding:0}
 body.full main{border-radius:0}

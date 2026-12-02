@@ -259,6 +259,16 @@ $('#photo').onclick = () => {
   }, 'image/jpeg', 0.92);
 };
 
+// Painel lateral recolhível
+function setPanel(open) {
+  document.body.classList.toggle('nopanel', !open);
+  const b = $('#panelbtn'), text = open ? 'Ocultar painel' : 'Mostrar painel';
+  b.setAttribute('aria-expanded', open); b.setAttribute('aria-label', text); b.title = text;
+  store.set('panel', open);
+}
+$('#panelbtn').onclick = () => { release(); setPanel(document.body.classList.contains('nopanel')); };
+setPanel(store.get('panel') !== false);
+
 // Tela cheia: na janela própria é o programa que redimensiona; no navegador, a própria página.
 async function fullscreen(on) {
   const r = await api('/api/fullscreen?on=' + (on ? 1 : 0), {});

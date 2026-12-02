@@ -13,6 +13,8 @@ Programa portátil para **ver e controlar câmeras Tapo C210 no Windows**, sem i
 - Vídeo ao vivo em HD ou SD, com som, foto e tela cheia
 - Giro e inclinação pelo controle circular ou pelas setas do teclado
 - Posições salvas
+- Painel lateral recolhível, para ampliar a imagem
+- Funciona do mesmo jeito com uma única câmera: a grade e as abas só aparecem com duas ou mais
 - Gravação opcional no PC, em trechos, por câmera ou de todas, com limite de espaço
 - Janela própria (WebView2) e interface que se ajusta ao tamanho da janela
 

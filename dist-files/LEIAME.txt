@@ -27,6 +27,8 @@ USAR
 - Abra o TapoWin.exe. Use o controle circular ou as setas do teclado.
 - Tela cheia: botão ou Esc para sair. Na tela cheia, dois cliques alternam
   entre a grade e uma câmera.
+- A seta na borda do vídeo oculta ou mostra o painel de controles, para
+  ampliar a imagem. As setas do teclado continuam movendo a câmera.
 - "Ajustes": movimento, opções de gravação, câmeras.
 - Fotos em TapoWin-fotos, gravações em TapoWin-gravacoes.
 

@@ -16,6 +16,7 @@
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
 </svg>
 
@@ -30,6 +31,7 @@
   <div class="stage">
     <main id="view">
       <div id="msg" role="alert" hidden></div>
+      <button id="panelbtn" aria-controls="side" aria-expanded="true" aria-label="Ocultar painel" title="Ocultar painel"><svg><use href="#i-chev"/></svg></button>
     </main>
     <nav aria-label="Vídeo">
       <button id="photo"><svg><use href="#i-camera"/></svg><span>Foto</span></button>
@@ -40,7 +42,7 @@
     </nav>
   </div>
 
-  <aside>
+  <aside id="side">
     <h2 id="camname" hidden></h2>
     <section class="move" aria-label="Movimento da câmera">
       <div class="dial">
