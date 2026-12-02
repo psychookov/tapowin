@@ -79,4 +79,6 @@ Sem áudio bidirecional, modo privacidade ou controle de visão noturna. Pensado
 
 ---
 
+Licença: [MIT](LICENSE).
+
 Projeto independente, sem vínculo com a TP-Link. "Tapo" é marca da TP-Link e "Windows" é marca da Microsoft. Licenças de terceiros em [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).

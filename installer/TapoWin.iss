@@ -36,6 +36,7 @@ Name: "desktopicon"; Description: "Criar um atalho na área de trabalho"; Flags:
 [Files]
 Source: "..\dist\TapoWin-installed.exe"; DestDir: "{app}"; DestName: "TapoWin.exe"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist-files\LEIAME.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
