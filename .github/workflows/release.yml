@@ -1,10 +1,15 @@
 name: Release
 
-# Publica o release ao enviar uma tag, por exemplo: git tag v1.0.0 && git push origin v1.0.0
+# Publica o release de duas formas: enviando uma tag (v1.0.0) ou, na aba Actions,
+# clicando em "Run workflow" e informando a versão.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão a publicar (ex.: 1.0.0). Cria a tag e o release.'
+        required: true
 
 permissions:
   contents: write
@@ -23,7 +28,9 @@ jobs:
       - name: Gerar o instalador
         shell: pwsh
         run: |
-          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '${{ inputs.version }}' }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Versão inválida: $v" }
+          "VERSION=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           & $iscc "/DAppVersion=$v" installer\TapoWin.iss
@@ -44,11 +51,10 @@ jobs:
             dist/TapoWin-Setup-*.exe
             dist/SHA256SUMS.txt
       - name: Publicar o release
-        if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $notes = "Versão portátil (zip) e instalador. Os arquivos não têm assinatura digital: o Windows pode mostrar o aviso do SmartScreen (Mais informações > Executar assim mesmo). Confira a integridade com SHA256SUMS.txt."
-          gh release create $env:GITHUB_REF_NAME --title "TapoWin $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes $notes `
+          gh release create "v$env:VERSION" --target $env:GITHUB_SHA --title "TapoWin $env:VERSION" --notes $notes `
             (Get-ChildItem dist\TapoWin-*.zip, dist\TapoWin-Setup-*.exe, dist\SHA256SUMS.txt).FullName
