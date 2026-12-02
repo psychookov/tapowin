@@ -44,6 +44,8 @@ GRAVAÇÃO (opcional, desligada ao abrir)
 AVISOS
 - Programa sem assinatura digital: em "O Windows protegeu o computador",
   clique em Mais informações > Executar assim mesmo.
-- As senhas ficam SEM criptografia em TapoWin-dados\cameras.json.
+- O cadastro de câmeras (usuário e senha) é cifrado com a sua conta do Windows.
+  Só abre neste usuário e neste PC: ao levar o portátil para outro computador,
+  cadastre as câmeras de novo.
 - Registro de erros: TapoWin-dados\tapowin.log
 - Projeto independente, sem vínculo com a TP-Link. Tapo é marca da TP-Link.

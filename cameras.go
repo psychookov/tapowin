@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -44,6 +45,9 @@ type Camera struct {
 }
 
 var cams []*Camera // protegido por mu
+
+// unreadable guarda o caminho da cópia de um cadastro que não pôde ser aberto neste usuário/PC.
+var unreadable string
 
 func newCamera(c Config) *Camera {
 	return &Camera{Config: c, onvif: &Onvif{
@@ -97,14 +101,57 @@ func slug(name string) string {
 	return "camera"
 }
 
+// Formato do arquivo: o cadastro inteiro é cifrado com a conta do Windows (DPAPI).
+type vault struct {
+	Format string `json:"format"`
+	Data   string `json:"data"`
+}
+
+const vaultFormat = "tapowin-vault-1"
+
+// errUnreadable indica um cadastro cifrado por outro usuário ou outro PC.
+var errUnreadable = errors.New("cadastro cifrado por outro usuário ou outro computador")
+
+func seal(plain []byte) ([]byte, error) {
+	enc, err := protect(plain)
+	if err != nil {
+		return nil, err
+	}
+	return json.MarshalIndent(vault{vaultFormat, base64.StdEncoding.EncodeToString(enc)}, "", "  ")
+}
+
+// open lê o arquivo (cifrado ou, nas versões antigas, em texto) e diz se estava em texto.
+func open(data []byte) (configs []Config, wasPlain bool, err error) {
+	var v vault
+	if json.Unmarshal(data, &v) == nil && v.Format == vaultFormat {
+		enc, err := base64.StdEncoding.DecodeString(v.Data)
+		if err != nil {
+			return nil, false, fmt.Errorf("o arquivo cameras.json está danificado: %w", err)
+		}
+		plain, err := unprotect(enc)
+		if err != nil {
+			return nil, false, errUnreadable
+		}
+		return configs, false, json.Unmarshal(plain, &configs)
+	}
+	if err := json.Unmarshal(data, &configs); err != nil {
+		return nil, false, fmt.Errorf("o arquivo cameras.json está danificado: %w", err)
+	}
+	return configs, true, nil
+}
+
 func save(list []*Camera) error {
 	configs := []Config{}
 	for _, c := range list {
 		configs = append(configs, c.Config)
 	}
-	data, err := json.MarshalIndent(configs, "", "  ")
+	plain, err := json.Marshal(configs)
 	if err != nil {
 		return err
+	}
+	data, err := seal(plain)
+	if err != nil {
+		return fmt.Errorf("não consegui cifrar o cadastro: %w", err)
 	}
 	// Grava em arquivo temporário e renomeia, para não corromper a configuração.
 	path := filepath.Join(dataDir, "cameras.json")
@@ -118,12 +165,22 @@ func save(list []*Camera) error {
 func load() error {
 	data, err := os.ReadFile(filepath.Join(dataDir, "cameras.json"))
 	if err == nil {
-		var configs []Config
-		if err := json.Unmarshal(data, &configs); err != nil {
-			return fmt.Errorf("o arquivo cameras.json está danificado: %w", err)
+		configs, wasPlain, err := open(data)
+		if errors.Is(err, errUnreadable) {
+			// Guarda uma cópia e começa vazio, em vez de impedir o uso do programa.
+			backup := filepath.Join(dataDir, "cameras-nao-lido-"+time.Now().Format("20060102-150405")+".json")
+			os.Rename(filepath.Join(dataDir, "cameras.json"), backup)
+			unreadable = backup
+			return nil
+		}
+		if err != nil {
+			return err
 		}
 		for _, c := range configs {
 			cams = append(cams, newCamera(c))
+		}
+		if wasPlain { // versão antiga: passa a guardar cifrado
+			return save(cams)
 		}
 		return nil
 	}
@@ -162,6 +219,12 @@ func public(c *Camera) map[string]any {
 
 func handleCameras(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
+		if r.URL.Query().Has("aviso") {
+			mu.Lock()
+			defer mu.Unlock()
+			reply(w, map[string]string{"unreadable": unreadable}, nil)
+			return
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		list := []any{}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,6 +54,36 @@ func openWindow(url, dataDir string) {
 		}
 	}
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
+}
+
+type dataBlob struct {
+	size uint32
+	data *byte
+}
+
+func blobOf(b []byte) dataBlob {
+	if len(b) == 0 {
+		return dataBlob{}
+	}
+	return dataBlob{uint32(len(b)), &b[0]}
+}
+
+var entropy = []byte("TapoWin cameras v1")
+
+// protect cifra com a conta do Windows (DPAPI): só este usuário, neste PC, consegue abrir.
+func protect(plain []byte) ([]byte, error) { return dpapi("CryptProtectData", plain) }
+func unprotect(enc []byte) ([]byte, error) { return dpapi("CryptUnprotectData", enc) }
+
+func dpapi(fn string, in []byte) ([]byte, error) {
+	var out dataBlob
+	ent, src := blobOf(entropy), blobOf(in)
+	const uiForbidden = 0x1
+	r, _, _ := syscall.NewLazyDLL("crypt32.dll").NewProc(fn).Call(uintptr(unsafe.Pointer(&src)), 0, uintptr(unsafe.Pointer(&ent)), 0, 0, uiForbidden, uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return nil, errors.New("falha na criptografia do Windows")
+	}
+	defer kernel32.NewProc("LocalFree").Call(uintptr(unsafe.Pointer(out.data)))
+	return append([]byte(nil), unsafe.Slice(out.data, out.size)...), nil
 }
 
 type folders struct{ app, videos, pictures string }

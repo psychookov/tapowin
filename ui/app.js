@@ -425,5 +425,7 @@ $('#quit').onclick = async () => {
 };
 
 grid = store.get('grid') !== false;
+const notice = await api('/api/cameras?aviso');
+if (notice.unreadable) alert('Não foi possível abrir o cadastro de câmeras: ele foi cifrado por outro usuário ou outro computador do Windows. Cadastre as câmeras novamente. Uma cópia do arquivo antigo foi guardada em:\n' + notice.unreadable);
 await reload('', false);
 if (!cameras.length) openForm();

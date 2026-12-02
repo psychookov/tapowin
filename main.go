@@ -127,7 +127,7 @@ func startEngine() error {
 		c, err := net.DialTimeout("tcp", engAddr, 100*time.Millisecond)
 		if err == nil {
 			c.Close()
-			return nil
+			os.Remove(confPath) // já foi lido: não deixa senhas em arquivo
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
