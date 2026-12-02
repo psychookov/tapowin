@@ -30,6 +30,15 @@ No TapoWin, use **Ajustes → Câmeras → Adicionar câmera** para cada uma. Cl
 
 > **Vídeo não abre (`wrong response on SETUP`)?** Desligue a câmera, retire o cartão SD e ligue de novo.
 
+## Download
+
+Na página de [Releases](https://github.com/psychookov/tapowin/releases):
+
+- **Instalador** (`TapoWin-Setup-*.exe`): instala só para o seu usuário, com atalhos. Configurações, fotos (Imagens) e gravações (Vídeos) ficam fora da pasta do programa e são mantidas ao desinstalar.
+- **Portátil** (`TapoWin-*-portable.zip`): extraia e abra. Tudo fica ao lado do `.exe`.
+
+Os arquivos **não têm assinatura digital**, então o Windows pode mostrar o aviso do SmartScreen. Confira a integridade com `SHA256SUMS.txt`.
+
 ## Compilar
 
 Requer [Go](https://go.dev/dl/) 1.24 ou mais novo. No PowerShell, dentro da pasta do projeto:
@@ -38,7 +47,7 @@ Requer [Go](https://go.dev/dl/) 1.24 ou mais novo. No PowerShell, dentro da past
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-No Linux ou macOS: `./build.sh`. O resultado é `dist/TapoWin-portable.zip`. O script baixa o [go2rtc](https://github.com/AlexxIT/go2rtc) 1.10.0 e confere o hash.
+No Linux ou macOS: `./build.sh`. O resultado é `dist/TapoWin-portable.zip`. O instalador é gerado pelo GitHub Actions ao publicar uma tag `v*` (veja `.github/workflows/release.yml` e `installer/TapoWin.iss`). O script baixa o [go2rtc](https://github.com/AlexxIT/go2rtc) 1.10.0 e confere o hash.
 
 ## Como funciona
 
@@ -58,7 +67,7 @@ O vídeo vem por RTSP (porta 554) e o go2rtc o entrega à janela.
 ## Privacidade e segurança
 
 - O programa conversa com a câmera pela sua rede local; a interface só atende no próprio PC.
-- As senhas das Contas da Câmera ficam **sem criptografia** em `TapoWin-dados/cameras.json`. Não compartilhe essa pasta.
+- As senhas das Contas da Câmera ficam **sem criptografia** em `TapoWin-dados/cameras.json` (no instalado, `%LOCALAPPDATA%\TapoWin\dados`). Não compartilhe essa pasta.
 - O executável não tem assinatura digital, então o Windows pode exibir um alerta.
 
 ## Limites

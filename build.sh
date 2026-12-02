@@ -16,5 +16,7 @@ if command -v sha256sum >/dev/null; then HASH=$(sha256sum bin/go2rtc.exe); else 
 
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H=windowsgui -s -w" -o dist/TapoWin/TapoWin.exe .
 cp dist-files/LEIAME.txt THIRD_PARTY_LICENSES.txt dist/TapoWin/
+printf "Esta pasta e portatil: os dados ficam ao lado do TapoWin.exe. Nao apague este arquivo.\r\n" > dist/TapoWin/portable.txt
+cp dist/TapoWin/TapoWin.exe dist/TapoWin-installed.exe
 (cd dist && rm -f TapoWin-portable.zip && zip -qr TapoWin-portable.zip TapoWin)
 echo "Pronto: dist/TapoWin-portable.zip"

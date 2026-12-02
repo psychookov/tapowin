@@ -58,7 +58,7 @@ function createTile(c) {
 async function render(reconnect = false) {
   if (!playerLoaded && cameras.length) {
     try { await import('/video-stream.js'); playerLoaded = true; }
-    catch { say('O motor de vídeo não iniciou. Veja TapoWin-dados\\tapowin.log.', true); return; }
+    catch { say('O motor de vídeo não iniciou. Veja o arquivo tapowin.log, na pasta de dados do TapoWin.', true); return; }
   }
   for (const [id, t] of tiles) {
     if (!cameras.some(c => c.id === id)) { stopPlayer(t); t.el.remove(); tiles.delete(id); }
@@ -254,7 +254,7 @@ $('#photo').onclick = () => {
       const r = await fetch('/api/photo?cam=' + cam, {method: 'POST', headers: {'X-TapoWin': '1'}, body: b});
       const j = await r.json();
       if (!r.ok) throw new Error(j.erro);
-      say('Foto salva na pasta TapoWin-fotos.');
+      say('Foto salva em ' + j.file);
     } catch (e) { say('Não consegui salvar a foto: ' + e.message, true); }
   }, 'image/jpeg', 0.92);
 };

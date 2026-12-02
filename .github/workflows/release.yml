@@ -1,0 +1,54 @@
+name: Release
+
+# Publica o release ao enviar uma tag, por exemplo: git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Compilar e gerar o zip portátil
+        shell: pwsh
+        run: ./build.ps1
+      - name: Gerar o instalador
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc "/DAppVersion=$v" installer\TapoWin.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
+          Rename-Item dist\TapoWin-portable.zip "TapoWin-$v-portable.zip"
+      - name: Somas de verificação
+        shell: pwsh
+        run: |
+          Get-ChildItem dist\TapoWin-*.zip, dist\TapoWin-Setup-*.exe |
+            ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Set-Content dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TapoWin
+          path: |
+            dist/TapoWin-*.zip
+            dist/TapoWin-Setup-*.exe
+            dist/SHA256SUMS.txt
+      - name: Publicar o release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = "Versão portátil (zip) e instalador. Os arquivos não têm assinatura digital: o Windows pode mostrar o aviso do SmartScreen (Mais informações > Executar assim mesmo). Confira a integridade com SHA256SUMS.txt."
+          gh release create $env:GITHUB_REF_NAME --title "TapoWin $($env:GITHUB_REF_NAME.TrimStart('v'))" --notes $notes `
+            (Get-ChildItem dist\TapoWin-*.zip, dist\TapoWin-Setup-*.exe, dist\SHA256SUMS.txt).FullName

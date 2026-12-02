@@ -55,6 +55,16 @@ func openWindow(url, dataDir string) {
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }
 
+type folders struct{ app, videos, pictures string }
+
+func userFolders() (folders, bool) {
+	local, profile := os.Getenv("LocalAppData"), os.Getenv("USERPROFILE")
+	if local == "" || profile == "" {
+		return folders{}, false
+	}
+	return folders{filepath.Join(local, "TapoWin"), filepath.Join(profile, "Videos"), filepath.Join(profile, "Pictures")}, true
+}
+
 func openFolder(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err

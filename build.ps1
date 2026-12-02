@@ -20,5 +20,7 @@ $env:GOOS = 'windows'; $env:GOARCH = 'amd64'; $env:CGO_ENABLED = '0'
 go build -trimpath -ldflags '-H=windowsgui -s -w' -o dist\TapoWin\TapoWin.exe .
 if ($LASTEXITCODE -ne 0) { throw 'A compilação falhou.' }
 Copy-Item dist-files\LEIAME.txt, THIRD_PARTY_LICENSES.txt dist\TapoWin
+Set-Content dist\TapoWin\portable.txt 'Esta pasta e portatil: os dados ficam ao lado do TapoWin.exe. Nao apague este arquivo.'
+Copy-Item dist\TapoWin\TapoWin.exe dist\TapoWin-installed.exe
 Compress-Archive dist\TapoWin dist\TapoWin-portable.zip -Force
 Write-Host 'Pronto: dist\TapoWin-portable.zip'

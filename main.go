@@ -346,6 +346,22 @@ func migrate(base string) {
 	}
 }
 
+// locations decide onde ficam os arquivos. Portátil (há pastas TapoWin-*, TapoCam-* ou o arquivo
+// portable.txt ao lado do programa): tudo ao lado do .exe. Instalado: dados em %LOCALAPPDATA%,
+// gravações em Vídeos e fotos em Imagens.
+func locations(exeDir string) (base, data, recs, photos string) {
+	portable := false
+	for _, n := range []string{"portable.txt", "TapoWin-dados", "TapoCam-dados"} {
+		if _, err := os.Stat(filepath.Join(exeDir, n)); err == nil {
+			portable = true
+		}
+	}
+	if home, ok := userFolders(); ok && !portable {
+		return home.app, filepath.Join(home.app, "dados"), filepath.Join(home.videos, "TapoWin"), filepath.Join(home.pictures, "TapoWin")
+	}
+	return exeDir, filepath.Join(exeDir, "TapoWin-dados"), filepath.Join(exeDir, "TapoWin-gravacoes"), filepath.Join(exeDir, "TapoWin-fotos")
+}
+
 func init() { runtime.LockOSThread() } // a janela precisa da thread principal
 
 func main() {
@@ -354,20 +370,22 @@ func main() {
 		log.Fatal(err)
 	}
 	base := filepath.Dir(exe)
-	dataDir = filepath.Join(base, "TapoWin-dados")
+	var recDir string
+	base, dataDir, recDir, photoDir = locations(base)
 
 	l, err := net.Listen("tcp", appAddr)
 	if err != nil {
 		showExisting("http://"+appAddr, dataDir) // já está aberto
 		return
 	}
-	migrate(base)
+	if dataDir == filepath.Join(base, "TapoWin-dados") {
+		migrate(base)
+	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		alert("Não consigo criar arquivos nesta pasta. Mova o TapoWin para outra (ex.: Documentos ou um pendrive).")
 		return
 	}
-	rec.dir = filepath.Join(base, "TapoWin-gravacoes")
-	photoDir = filepath.Join(base, "TapoWin-fotos")
+	rec.dir = recDir
 	if f, err := os.Create(filepath.Join(dataDir, "tapowin.log")); err == nil {
 		log.SetOutput(f)
 	}

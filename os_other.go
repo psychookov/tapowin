@@ -5,16 +5,27 @@ package main
 
 import (
 	"log"
+	"os"
 	"os/exec"
 )
 
 const engineName = "go2rtc"
 
-func prepare(*exec.Cmd)          {}
-func attach(*exec.Cmd)           {}
-func openWindow(u, _ string)     { log.Println("abrir", u) }
-func alert(msg string)           { log.Println(msg) }
-func openFolder(string) error    { return nil }
+func prepare(*exec.Cmd)       {}
+func attach(*exec.Cmd)        {}
+func openWindow(u, _ string)  { log.Println("abrir", u) }
+func alert(msg string)        { log.Println(msg) }
+func openFolder(string) error { return nil }
+func userFolders() (f folders, ok bool) {
+	// Só para testes: TAPOWIN_HOME simula uma instalação.
+	if h := os.Getenv("TAPOWIN_HOME"); h != "" {
+		return folders{h + "/app", h + "/Videos", h + "/Pictures"}, true
+	}
+	return
+}
+
+type folders struct{ app, videos, pictures string }
+
 func showExisting(u, d string)   { openWindow(u, d) }
 func hasWebView() bool           { return false }
 func runWindow(_, _ string) bool { return false }
