@@ -18,9 +18,16 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.ref }}
+      # O repositório usa o formato de objetos SHA-256, que o actions/checkout não suporta.
+      - name: Baixar o código
+        shell: pwsh
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          git fetch --depth 1 origin "${{ github.ref }}"
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao baixar o código' }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no checkout' }
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
