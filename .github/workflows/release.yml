@@ -17,6 +17,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      # Só assina se o token do SignPath estiver cadastrado nos segredos do repositório.
+      SIGN: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       # O repositório usa o formato de objetos SHA-256, que o actions/checkout não suporta.
       - name: Baixar o código
@@ -31,20 +34,77 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-      - name: Compilar e gerar o zip portátil
-        shell: pwsh
-        run: ./build.ps1
-      - name: Gerar o instalador
+      - name: Definir a versão
         shell: pwsh
         run: |
           $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '${{ inputs.version }}' }
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Versão inválida: $v" }
           "VERSION=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Compilar o executável
+        shell: pwsh
+        run: ./build.ps1 -Version $env:VERSION -ExeOnly
+
+      # --- Assinatura do executável (só roda quando o SignPath estiver configurado) ---
+      - name: Enviar o executável para assinar
+        if: env.SIGN == 'true'
+        id: exe-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-sem-assinatura
+          path: dist/TapoWin/TapoWin.exe
+      - name: Assinar o executável (SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: tapowin
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: exe
+          github-artifact-id: ${{ steps.exe-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/assinado-exe
+      - name: Usar o executável assinado
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item dist\assinado-exe\TapoWin.exe dist\TapoWin\TapoWin.exe -Force
+
+      - name: Gerar o zip portátil e o instalador
+        shell: pwsh
+        run: |
+          ./build.ps1 -PackOnly
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
-          & $iscc "/DAppVersion=$v" installer\TapoWin.iss
+          & $iscc "/DAppVersion=$env:VERSION" installer\TapoWin.iss
           if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o instalador' }
-          Rename-Item dist\TapoWin-portable.zip "TapoWin-$v-portable.zip"
+          Rename-Item dist\TapoWin-portable.zip "TapoWin-$env:VERSION-portable.zip"
+
+      # --- Assinatura do instalador ---
+      - name: Enviar o instalador para assinar
+        if: env.SIGN == 'true'
+        id: setup-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-sem-assinatura
+          path: dist/TapoWin-Setup-${{ env.VERSION }}.exe
+      - name: Assinar o instalador (SignPath)
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: tapowin
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: instalador
+          github-artifact-id: ${{ steps.setup-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/assinado-setup
+      - name: Usar o instalador assinado
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item dist\assinado-setup\TapoWin-Setup-$env:VERSION.exe dist\ -Force
+
       - name: Somas de verificação
         shell: pwsh
         run: |
@@ -64,6 +124,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = "Versão portátil (zip) e instalador. Os arquivos não têm assinatura digital: o Windows pode mostrar o aviso do SmartScreen (Mais informações > Executar assim mesmo). Confira a integridade com SHA256SUMS.txt."
+          $notes = if ($env:SIGN -eq 'true') { "Versão portátil (zip) e instalador, com assinatura digital gratuita da SignPath Foundation. Confira a integridade com SHA256SUMS.txt." } else { "Versão portátil (zip) e instalador. Os arquivos não têm assinatura digital: o Windows pode bloquear ou avisar (SmartScreen, Smart App Control). Confira a integridade com SHA256SUMS.txt." }
           gh release create "v$env:VERSION" --target $env:GITHUB_REF_NAME --title "TapoWin $env:VERSION" --notes $notes `
             (Get-ChildItem dist\TapoWin-*.zip, dist\TapoWin-Setup-*.exe, dist\SHA256SUMS.txt).FullName

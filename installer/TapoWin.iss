@@ -9,6 +9,11 @@ AppName=TapoWin
 AppVersion={#AppVersion}
 AppPublisher=psychookov
 AppPublisherURL=https://github.com/psychookov/tapowin
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=TapoWin
+VersionInfoProductVersion={#AppVersion}
+VersionInfoCompany=psychookov
+VersionInfoDescription=Instalador do TapoWin
 DefaultDirName={autopf}\TapoWin
 DefaultGroupName=TapoWin
 ; Instala só para o usuário atual, sem pedir administrador.

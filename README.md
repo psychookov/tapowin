@@ -68,7 +68,7 @@ O vídeo vem por RTSP (porta 554) e o go2rtc o entrega à janela.
 
 - O programa conversa com a câmera pela sua rede local; a interface só atende no próprio PC.
 - O cadastro de câmeras (inclusive usuário e senha) é **cifrado com a sua conta do Windows (DPAPI)** em `TapoWin-dados/cameras.json` (no instalado, `%LOCALAPPDATA%\TapoWin\dados`). Só abre no mesmo usuário e PC: ao levar o portátil para outro computador, cadastre as câmeras de novo.
-- O executável não tem assinatura digital, então o Windows pode exibir um alerta.
+- Os releases assinados dizem isso nas notas (ver a política de assinatura abaixo). Compilações próprias ou versões antigas sem assinatura podem ser bloqueadas pelo SmartScreen ou pelo Smart App Control do Windows.
 
 ## Limites
 
@@ -76,6 +76,15 @@ Muitas câmeras ao mesmo tempo exigem mais da rede e do PC; na grade o programa 
 
 
 Sem áudio bidirecional, modo privacidade ou controle de visão noturna. Pensado para a C210; outros modelos não foram testados.
+
+## Política de assinatura de código
+
+Os arquivos `.exe` dos [Releases](https://github.com/psychookov/tapowin/releases) assinados passam a ser assinados gratuitamente pela [SignPath.io](https://signpath.io), com certificado da [SignPath Foundation](https://signpath.org).
+
+- Só são assinados binários compilados automaticamente pelo workflow [release.yml](.github/workflows/release.yml) a partir deste repositório. O go2rtc incluído já é distribuído pelos seus autores e não é assinado por este projeto.
+- **Autor, revisor e aprovador:** [psychookov](https://github.com/psychookov). Cada assinatura é aprovada manualmente por ele, com autenticação em dois fatores no GitHub e no SignPath.
+
+**Privacidade:** o TapoWin não coleta nem envia dados. Ele só se comunica com as câmeras da sua rede local e com o motor de vídeo local (go2rtc), que roda no próprio computador. Usuário e senha das câmeras ficam cifrados no seu PC.
 
 ---
 
